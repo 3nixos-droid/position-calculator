@@ -471,6 +471,38 @@
     return null;
   }
 
+  // Пересчёт значения риска при смене единицы % / $.
+  function onRiskModeChange() {
+    var mode = $("riskMode").value;               // уже новый режим
+    var riskRaw = $("risk").value;
+    var depositRaw = $("deposit").value;
+
+    var riskVal = parseNum(riskRaw);
+    var depositVal = parseNum(depositRaw);
+
+    // Некорректное значение риска → сброс на значение по умолчанию для нового режима.
+    if (riskRaw.trim() === "" || isNaN(riskVal)) {
+      $("risk").value = mode === "%" ? "0,4" : "100";
+      saveSettings();
+      return;
+    }
+
+    // Без корректного депозита пересчитать нельзя — оставляем значение, сохраняем режим.
+    if (depositRaw.trim() === "" || isNaN(depositVal) || depositVal <= 0) { saveSettings(); return; }
+
+    var converted;
+    if (mode === "$") {
+      // было «%» → стало «$»: доллары = депозит × проценты / 100
+      converted = depositVal * riskVal / 100;
+    } else {
+      // было «$» → стало «%»: проценты = доллары / депозит × 100
+      converted = riskVal / depositVal * 100;
+    }
+
+    $("risk").value = formatInput(converted);
+    saveSettings();
+  }
+
   // ---------- Валидация и расчёт ----------
 
   function showError(msg) {
@@ -620,7 +652,7 @@
     ["deposit", "risk", "leverage", "feeIn", "feeOut"].forEach(function (id) {
       $(id).addEventListener("input", saveSettings);
     });
-    $("riskMode").addEventListener("change", saveSettings);
+    $("riskMode").addEventListener("change", onRiskModeChange);
 
     // Нормализация отображения при уходе из поля
     ["deposit", "risk", "leverage", "feeIn", "feeOut", "entry", "sl"].forEach(function (id) {
