@@ -325,6 +325,7 @@
         <div class="stat"><span class="k">Объём позиции</span><span class="v">$ <span id="notionalValue"></span></span></div>
         <div class="stat"><span class="k">Количество</span><span class="v"><span id="qtyValue"></span></span></div>
         <div class="stat"><span class="k">Стоп-дистанция</span><span class="v"><span id="stopValue"></span></span></div>
+        <div class="stat"><span class="k">Цена ликвидации</span><span class="v"><span id="liqValue"></span></span></div>
         <div class="stat"><span class="k">Риск</span><span class="v">$ <span id="riskValue"></span></span></div>
         <div class="stat"><span class="k">Риск от депозита</span><span class="v"><span id="riskPctValue"></span></span></div>
       </div>
@@ -556,6 +557,7 @@
     var qty = notional / entry;                                // количество монет
     var side = entry > sl ? "LONG" : "SHORT";
     var riskPct = riskDollars / deposit * 100;
+    var liq = side === "LONG" ? entry * (1 - 1 / leverage) : entry * (1 + 1 / leverage);  // цена ликвидации
 
     // Вывод
     $("marginValue").textContent = formatMoney(margin);
@@ -567,6 +569,7 @@
     $("notionalValue").textContent = formatMoney(notional);
     $("qtyValue").textContent = formatQty(qty);
     $("stopValue").textContent = formatPct(stopDist * 100) + " %";
+    $("liqValue").textContent = formatInput(liq);
     $("riskValue").textContent = formatMoney(riskDollars);
     $("riskPctValue").textContent = formatPct(riskPct) + " %";
 
