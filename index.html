@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Калькулятор позиции</title>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --panel: #12181f;
+    --field: #0d131a;
+    --border: #232b34;
+    --border-strong: #2e3844;
+    --text: #e8edf2;
+    --muted: #8b96a3;
+    --accent: #3fb68b;
+    --accent-hover: #4ecb9d;
+    --accent-dim: rgba(63, 182, 139, 0.14);
+    --danger: #f25c5c;
+    --long: #3fb68b;
+    --short: #f2706b;
+    --focus-ring: rgba(63, 182, 139, 0.35);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.45;
+  }
+
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 28px 18px 56px;
+  }
+
+  header { margin-bottom: 20px; }
+  header h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+  header p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  .hint {
+    margin: 0 0 18px;
+    padding: 10px 12px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(63, 182, 139, 0.25);
+    border-radius: 9px;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 18px;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 7px; }
+  .field.span-2 { grid-column: 1 / -1; }
+
+  .field-label {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+
+  .field-label .unit { color: var(--muted); opacity: 0.75; font-weight: 500; }
+
+  input[type="text"], select {
+    width: 100%;
+    background: var(--field);
+    border: 1px solid var(--border-strong);
+    border-radius: 9px;
+    color: var(--text);
+    padding: 11px 12px;
+    font-size: 16px; /* ≥16px чтобы iOS не приближал страницу */
+    font-family: "SF Mono", "Menlo", "Consolas", "Roboto Mono", monospace;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[type="text"]:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+
+  input::placeholder { color: #4a5560; }
+
+  select {
+    cursor: pointer;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238b96a3' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+
+  .risk-row { display: flex; gap: 8px; align-items: stretch; }
+  .risk-row input { flex: 1 1 auto; min-width: 0; }
+  .risk-row select { flex: 0 0 74px; width: 74px; }
+
+  .buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: 22px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-size: 1rem;
+    font-weight: 600;
+    padding: 12px 20px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+    font-family: inherit;
+  }
+  .btn:active { transform: translateY(1px); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #05271c;
+    flex: 1 1 auto;
+    min-width: 160px;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border-color: var(--border-strong);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+
+  .error {
+    display: none;
+    margin-top: 16px;
+    padding: 11px 13px;
+    background: rgba(242, 92, 92, 0.10);
+    border: 1px solid rgba(242, 92, 92, 0.35);
+    border-radius: 9px;
+    color: #ffb0ad;
+    font-size: 0.9rem;
+  }
+  .error.visible { display: block; }
+
+  .result {
+    margin-top: 22px;
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+  }
+  .result.hidden { display: none; }
+
+  .result-headline {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(63, 182, 139, 0.28);
+    border-radius: 11px;
+  }
+  .result-label {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+  .result-value {
+    font-size: 1.9rem;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+  }
+  .result-value small { font-size: 1.05rem; color: var(--muted); font-weight: 600; }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px 18px;
+    margin-top: 16px;
+  }
+  .stat {
+    background: var(--field);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat .k {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    letter-spacing: 0.2px;
+  }
+  .stat .v {
+    font-size: 1.05rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .badge.long { background: rgba(63, 182, 139, 0.16); color: var(--long); }
+  .badge.short { background: rgba(242, 112, 107, 0.16); color: var(--short); }
+
+  footer {
+    margin-top: 22px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  @media (max-width: 620px) {
+    .wrap { padding: 18px 12px 40px; }
+    .card { padding: 16px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .result-grid { grid-template-columns: 1fr; }
+    .result-value { font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Калькулятор позиции</h1>
+    <p>Риск-менеджмент · изолированная маржа</p>
+  </header>
+
+  <div class="card">
+    <p class="hint">Десятичный разделитель — запятая (точка «.» тоже понимается как запятая). Разряды — пробел.</p>
+
+    <form id="calcForm" novalidate>
+      <div class="form-grid">
+        <label class="field">
+          <span class="field-label">Депозит <span class="unit">$</span></span>
+          <input type="text" inputmode="decimal" id="deposit" autocomplete="off" placeholder="25 000">
+        </label>
+
+        <label class="field">
+          <span class="field-label">Риск</span>
+          <span class="risk-row">
+            <input type="text" inputmode="decimal" id="risk" autocomplete="off" placeholder="0,4">
+            <select id="riskMode" aria-label="Единица риска">
+              <option value="%">%</option>
+              <option value="$">$</option>
+            </select>
+          </span>
+        </label>
+
+        <label class="field">
+          <span class="field-label">Плечо <span class="unit">x</span></span>
+          <input type="text" inputmode="decimal" id="leverage" autocomplete="off" placeholder="1">
+        </label>
+
+        <label class="field">
+          <span class="field-label">Комиссия вход <span class="unit">%</span></span>
+          <input type="text" inputmode="decimal" id="feeIn" autocomplete="off" placeholder="0,03">
+        </label>
+
+        <label class="field">
+          <span class="field-label">Комиссия выход <span class="unit">%</span></span>
+          <input type="text" inputmode="decimal" id="feeOut" autocomplete="off" placeholder="0,03">
+        </label>
+
+        <label class="field">
+          <span class="field-label">Цена входа</span>
+          <input type="text" inputmode="decimal" id="entry" autocomplete="off" placeholder="Напр. 112 400">
+        </label>
+
+        <label class="field span-2">
+          <span class="field-label">Стоп-лосс</span>
+          <input type="text" inputmode="decimal" id="sl" autocomplete="off" placeholder="Напр. 111 500">
+        </label>
+      </div>
+
+      <div class="buttons">
+        <button type="submit" class="btn btn-primary">Рассчитать</button>
+        <button type="button" class="btn btn-ghost" id="resetBtn">Сброс</button>
+      </div>
+    </form>
+
+    <div class="error" id="errorBox" role="alert"></div>
+
+    <section class="result hidden" id="result">
+      <div class="result-headline">
+        <span class="result-label">Маржа</span>
+        <span class="result-value"><small>$</small> <span id="marginValue"></span></span>
+      </div>
+      <div class="result-grid">
+        <div class="stat"><span class="k">Направление</span><span class="v"><span id="sideValue" class="badge"></span></span></div>
+        <div class="stat"><span class="k">Объём позиции</span><span class="v">$ <span id="notionalValue"></span></span></div>
+        <div class="stat"><span class="k">Количество</span><span class="v"><span id="qtyValue"></span></span></div>
+        <div class="stat"><span class="k">Стоп-дистанция</span><span class="v"><span id="stopValue"></span></span></div>
+        <div class="stat"><span class="k">Риск</span><span class="v">$ <span id="riskValue"></span></span></div>
+        <div class="stat"><span class="k">Риск от депозита</span><span class="v"><span id="riskPctValue"></span></span></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>Маржа = Риск ÷ (стоп-дистанция + комиссия входа + комиссия выхода) ÷ Плечо</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var DEFAULTS = {
+    deposit: "25 000",
+    risk: "0,4",
+    riskMode: "%",
+    leverage: "1",
+    feeIn: "0,03",
+    feeOut: "0,03",
+    entry: "",
+    sl: ""
+  };
+
+  var STORAGE_KEY = "position-calculator-v1";
+
+  // ---------- Утилиты чисел ----------
+
+  // Парсинг: пробел = разделитель разрядов (удаляем), «,» и «.» равнозначны (десятичные).
+  function parseNum(raw) {
+    if (typeof raw !== "string") raw = String(raw == null ? "" : raw);
+    var s = raw.trim();
+    s = s.replace(/[\s\u00A0\u202F\u2009]/g, ""); // любые пробелы-разделители
+    if (s === "") return NaN;
+
+    var hasComma = s.indexOf(",") !== -1;
+    var hasDot = s.indexOf(".") !== -1;
+
+    if (hasComma && hasDot) {
+      // последний разделитель считаем десятичным, остальные — разрядами
+      if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+        s = s.replace(/\./g, "").replace(/,/g, ".");
+      } else {
+        s = s.replace(/,/g, "");
+      }
+    } else if (hasComma) {
+      s = s.replace(/,/g, ".");
+    }
+    // одиночная точка уже является десятичной — оставляем как есть
+
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+
+  // Деньги: фиксированные 2 знака, разряды через пробел, десятичная запятая.
+  function formatMoney(v) {
+    if (!isFinite(v)) return "—";
+    var neg = v < 0;
+    var a = Math.abs(v);
+    var fixed = a.toFixed(2);
+    var parts = fixed.split(".");
+    var grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return (neg ? "−" : "") + grouped + "," + parts[1];
+  }
+
+  // Количество: до 8 знаков, обрезаем хвостовые нули.
+  function formatQty(v) {
+    if (!isFinite(v)) return "—";
+    var s = v.toFixed(8);
+    s = s.replace(/0+$/, "");
+    if (s.charAt(s.length - 1) === ".") s = s.slice(0, -1);
+    var parts = s.split(".");
+    var grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return parts[1] ? grouped + "," + parts[1] : grouped;
+  }
+
+  // Проценты: компактно, без фиксированных знаков, но минимум 2 значащих знака после запятой.
+  function formatPct(v) {
+    if (!isFinite(v)) return "—";
+    var s = v.toFixed(4);
+    s = s.replace(/0+$/, "").replace(/\.$/, "");
+    var parts = s.split(".");
+    return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (parts[1] ? "," + parts[1] : "");
+  }
+
+  // Формат ввода: разряды пробелом, десятичная запятая, до 8 знаков.
+  function formatInput(n) {
+    if (!isFinite(n)) return "";
+    var neg = n < 0;
+    var a = Math.abs(n);
+    var s = a.toFixed(8);
+    s = s.replace(/0+$/, "");
+    if (s.charAt(s.length - 1) === ".") s = s.slice(0, -1);
+    var parts = s.split(".");
+    var grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return (neg ? "−" : "") + (parts[1] ? grouped + "," + parts[1] : grouped);
+  }
+
+  function normalizeField(el) {
+    var raw = el.value.trim();
+    if (raw === "") { el.value = ""; return; }
+    var n = parseNum(raw);
+    if (!isFinite(n)) return; // некорректный ввод оставляем — валидация подсветит при расчёте
+    el.value = formatInput(n);
+  }
+
+  // ---------- Состояние ----------
+
+  function readState() {
+    return {
+      deposit: $("deposit").value,
+      risk: $("risk").value,
+      riskMode: $("riskMode").value,
+      leverage: $("leverage").value,
+      feeIn: $("feeIn").value,
+      feeOut: $("feeOut").value,
+      entry: $("entry").value,
+      sl: $("sl").value
+    };
+  }
+
+  function applyState(s) {
+    $("deposit").value = s.deposit;
+    $("risk").value = s.risk;
+    $("riskMode").value = s.riskMode;
+    $("leverage").value = s.leverage;
+    $("feeIn").value = s.feeIn;
+    $("feeOut").value = s.feeOut;
+    $("entry").value = s.entry;
+    $("sl").value = s.sl;
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(readState())); } catch (e) { /* приватный режим и т.п. */ }
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (s && typeof s === "object") return s;
+    } catch (e) { /* игнор */ }
+    return null;
+  }
+
+  // ---------- Валидация и расчёт ----------
+
+  function showError(msg) {
+    var box = $("errorBox");
+    box.textContent = msg;
+    box.classList.add("visible");
+  }
+
+  function clearError() {
+    var box = $("errorBox");
+    box.textContent = "";
+    box.classList.remove("visible");
+  }
+
+  function hideResult() {
+    $("result").classList.add("hidden");
+  }
+
+  function readNumber(id, label) {
+    var raw = $(id).value;
+    var n = parseNum(raw);
+    if (raw.trim() === "") {
+      return { error: "Укажите значение: «" + label + "»." };
+    }
+    if (isNaN(n)) {
+      return { error: "Некорректное число в поле «" + label + "»." };
+    }
+    return { value: n };
+  }
+
+  function calculate() {
+    clearError();
+
+    var depositR = readNumber("deposit", "Депозит");
+    if (depositR.error) { showError(depositR.error); hideResult(); return; }
+
+    var riskR = readNumber("risk", "Риск");
+    if (riskR.error) { showError(riskR.error); hideResult(); return; }
+
+    var levR = readNumber("leverage", "Плечо");
+    if (levR.error) { showError(levR.error); hideResult(); return; }
+
+    var feeInR = readNumber("feeIn", "Комиссия вход");
+    if (feeInR.error) { showError(feeInR.error); hideResult(); return; }
+
+    var feeOutR = readNumber("feeOut", "Комиссия выход");
+    if (feeOutR.error) { showError(feeOutR.error); hideResult(); return; }
+
+    var entryR = readNumber("entry", "Цена входа");
+    if (entryR.error) { showError(entryR.error); hideResult(); return; }
+
+    var slR = readNumber("sl", "Стоп-лосс");
+    if (slR.error) { showError(slR.error); hideResult(); return; }
+
+    var deposit = depositR.value;
+    var risk = riskR.value;
+    var riskMode = $("riskMode").value;
+    var leverage = levR.value;
+    var feeIn = feeInR.value;
+    var feeOut = feeOutR.value;
+    var entry = entryR.value;
+    var sl = slR.value;
+
+    // Проверки на знак / логику
+    if (deposit <= 0) { showError("Депозит должен быть больше нуля."); hideResult(); return; }
+    if (risk <= 0) { showError("Риск должен быть больше нуля."); hideResult(); return; }
+    if (leverage <= 0) { showError("Плечо должно быть больше нуля."); hideResult(); return; }
+    if (feeIn < 0 || feeOut < 0) { showError("Комиссии не могут быть отрицательными."); hideResult(); return; }
+    if (entry <= 0 || sl <= 0) { showError("Цена входа и стоп-лосс должны быть положительными."); hideResult(); return; }
+    if (entry === sl) { showError("Цена входа и стоп-лосс совпадают — расчёт невозможен."); hideResult(); return; }
+
+    var stopDist = Math.abs(entry - sl) / entry;               // стоп-дистанция в долях
+    var riskDollars = riskMode === "%" ? deposit * risk / 100 : risk;
+
+    if (!isFinite(riskDollars) || riskDollars <= 0) { showError("Проверьте значение риска."); hideResult(); return; }
+
+    var feeFrac = feeIn / 100 + feeOut / 100;                  // комиссии в долях от объёма
+    var denom = stopDist + feeFrac;
+
+    if (denom <= 0) { showError("Стоп-дистанция и комиссии дают нулевой знаменатель."); hideResult(); return; }
+
+    var notional = riskDollars / denom;                        // объём позиции, $
+    var margin = notional / leverage;                          // маржа, $
+    var qty = notional / entry;                                // количество монет
+    var side = entry > sl ? "LONG" : "SHORT";
+    var riskPct = riskDollars / deposit * 100;
+
+    // Вывод
+    $("marginValue").textContent = formatMoney(margin);
+
+    var sideEl = $("sideValue");
+    sideEl.textContent = side;
+    sideEl.className = "badge " + (side === "LONG" ? "long" : "short");
+
+    $("notionalValue").textContent = formatMoney(notional);
+    $("qtyValue").textContent = formatQty(qty);
+    $("stopValue").textContent = formatPct(stopDist * 100) + " %";
+    $("riskValue").textContent = formatMoney(riskDollars);
+    $("riskPctValue").textContent = formatPct(riskPct) + " %";
+
+    $("result").classList.remove("hidden");
+
+    // Сохраняем введённые данные после расчёта
+    saveState();
+  }
+
+  // ---------- Сброс ----------
+
+  function reset() {
+    applyState(DEFAULTS);
+    clearError();
+    hideResult();
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* игнор */ }
+  }
+
+  // ---------- Инициализация ----------
+
+  function init() {
+    var saved = loadState();
+    applyState(saved || DEFAULTS);
+
+    $("calcForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      calculate();
+    });
+
+    $("resetBtn").addEventListener("click", reset);
+
+    // Нормализация отображения при уходе из поля
+    ["deposit", "risk", "leverage", "feeIn", "feeOut", "entry", "sl"].forEach(function (id) {
+      var el = $(id);
+      el.addEventListener("blur", function () { normalizeField(el); });
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); calculate(); }
+      });
+    });
+
+    // Смена единицы риска не сбрасывает результат до следующего расчёта
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
