@@ -340,18 +340,17 @@
 
   var $ = function (id) { return document.getElementById(id); };
 
-  var DEFAULTS = {
+  var SETTINGS_DEFAULTS = {
     deposit: "25 000",
     risk: "0,4",
     riskMode: "%",
     leverage: "1",
     feeIn: "0,03",
-    feeOut: "0,03",
-    entry: "",
-    sl: ""
+    feeOut: "0,03"
   };
 
-  var STORAGE_KEY = "position-calculator-v1";
+  var STORAGE_KEY = "position-calculator-settings-v1";
+  var LEGACY_STORAGE_KEY = "position-calculator-v1";
 
   // ---------- Утилиты чисел ----------
 
@@ -433,37 +432,35 @@
     el.value = formatInput(n);
   }
 
-  // ---------- Состояние ----------
+  // ---------- Настройки (депозит, риск, плечо, комиссии) ----------
+  // Хранятся в localStorage и меняются только вручную.
+  // Цена входа и стоп-лосс — разовые значения сделки, не сохраняются.
 
-  function readState() {
+  function readSettings() {
     return {
       deposit: $("deposit").value,
       risk: $("risk").value,
       riskMode: $("riskMode").value,
       leverage: $("leverage").value,
       feeIn: $("feeIn").value,
-      feeOut: $("feeOut").value,
-      entry: $("entry").value,
-      sl: $("sl").value
+      feeOut: $("feeOut").value
     };
   }
 
-  function applyState(s) {
+  function applySettings(s) {
     $("deposit").value = s.deposit;
     $("risk").value = s.risk;
     $("riskMode").value = s.riskMode;
     $("leverage").value = s.leverage;
     $("feeIn").value = s.feeIn;
     $("feeOut").value = s.feeOut;
-    $("entry").value = s.entry;
-    $("sl").value = s.sl;
   }
 
-  function saveState() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(readState())); } catch (e) { /* приватный режим и т.п. */ }
+  function saveSettings() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(readSettings())); } catch (e) { /* приватный режим и т.п. */ }
   }
 
-  function loadState() {
+  function loadSettings() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
@@ -574,25 +571,40 @@
     $("riskPctValue").textContent = formatPct(riskPct) + " %";
 
     $("result").classList.remove("hidden");
-
-    // Сохраняем введённые данные после расчёта
-    saveState();
   }
 
   // ---------- Сброс ----------
 
+  function hasInvalidNumber(id) {
+    var raw = $(id).value;
+    if (raw.trim() === "") return false; // пустое поле — это «укажите значение», а не «некорректное число»
+    return isNaN(parseNum(raw));
+  }
+
   function reset() {
-    applyState(DEFAULTS);
+    // Разовые поля сделки — всегда очищаем.
+    $("entry").value = "";
+    $("sl").value = "";
+
+    // Настройки: поле с некорректным числом возвращаем на значение по умолчанию.
+    ["deposit", "risk", "leverage", "feeIn", "feeOut"].forEach(function (id) {
+      if (hasInvalidNumber(id)) $(id).value = SETTINGS_DEFAULTS[id];
+    });
+
     clearError();
     hideResult();
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* игнор */ }
+    saveSettings();
   }
 
   // ---------- Инициализация ----------
 
   function init() {
-    var saved = loadState();
-    applyState(saved || DEFAULTS);
+    // Убираем устаревший ключ от прежней версии (хранил и entry/sl)
+    try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (e) { /* игнор */ }
+
+    applySettings(loadSettings() || SETTINGS_DEFAULTS);
+    $("entry").value = "";
+    $("sl").value = "";
 
     $("calcForm").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -601,16 +613,23 @@
 
     $("resetBtn").addEventListener("click", reset);
 
+    // Настройки сохраняются сразу при изменении (только вручную)
+    ["deposit", "risk", "leverage", "feeIn", "feeOut"].forEach(function (id) {
+      $(id).addEventListener("input", saveSettings);
+    });
+    $("riskMode").addEventListener("change", saveSettings);
+
     // Нормализация отображения при уходе из поля
     ["deposit", "risk", "leverage", "feeIn", "feeOut", "entry", "sl"].forEach(function (id) {
       var el = $(id);
-      el.addEventListener("blur", function () { normalizeField(el); });
+      el.addEventListener("blur", function () {
+        normalizeField(el);
+        if (id !== "entry" && id !== "sl") saveSettings();
+      });
       el.addEventListener("keydown", function (e) {
         if (e.key === "Enter") { e.preventDefault(); calculate(); }
       });
     });
-
-    // Смена единицы риска не сбрасывает результат до следующего расчёта
   }
 
   init();
