@@ -321,13 +321,14 @@
         <span class="result-value"><small>$</small> <span id="marginValue"></span></span>
       </div>
       <div class="result-grid">
-        <div class="stat"><span class="k">Направление</span><span class="v"><span id="sideValue" class="badge"></span></span></div>
-        <div class="stat"><span class="k">Объём позиции</span><span class="v">$ <span id="notionalValue"></span></span></div>
-        <div class="stat"><span class="k">Количество</span><span class="v"><span id="qtyValue"></span></span></div>
-        <div class="stat"><span class="k">Стоп-дистанция</span><span class="v"><span id="stopValue"></span></span></div>
-        <div class="stat"><span class="k">Цена ликвидации</span><span class="v"><span id="liqValue"></span></span></div>
-        <div class="stat"><span class="k">Риск</span><span class="v">$ <span id="riskValue"></span></span></div>
-        <div class="stat"><span class="k">Риск от депозита</span><span class="v"><span id="riskPctValue"></span></span></div>
+        <div class="stat" id="statSide"><span class="k">Направление</span><span class="v"><span id="sideValue" class="badge"></span></span></div>
+        <div class="stat" id="statNotional"><span class="k">Объём позиции</span><span class="v">$ <span id="notionalValue"></span></span></div>
+        <div class="stat" id="statQty"><span class="k">Количество</span><span class="v"><span id="qtyValue"></span></span></div>
+        <div class="stat" id="statStop"><span class="k">Стоп-дистанция</span><span class="v"><span id="stopValue"></span></span></div>
+        <div class="stat" id="statLiq"><span class="k">Цена ликвидации</span><span class="v"><span id="liqValue"></span></span></div>
+        <div class="stat" id="statLiqDist"><span class="k">Дистанция до ликвидации</span><span class="v"><span id="liqDistValue"></span></span></div>
+        <div class="stat" id="statRisk"><span class="k">Риск</span><span class="v">$ <span id="riskValue"></span></span></div>
+        <div class="stat" id="statRiskPct"><span class="k">Риск от депозита</span><span class="v"><span id="riskPctValue"></span></span></div>
       </div>
     </section>
   </div>
@@ -360,6 +361,7 @@
     if (typeof raw !== "string") raw = String(raw == null ? "" : raw);
     var s = raw.trim();
     s = s.replace(/[\s\u00A0\u202F\u2009]/g, ""); // любые пробелы-разделители
+    s = s.replace(/[−–—]/g, "-");                  // юникодные минусы/тире → ASCII минус
     if (s === "") return NaN;
 
     var hasComma = s.indexOf(",") !== -1;
@@ -422,7 +424,7 @@
     if (s.charAt(s.length - 1) === ".") s = s.slice(0, -1);
     var parts = s.split(".");
     var grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-    return (neg ? "−" : "") + (parts[1] ? grouped + "," + parts[1] : grouped);
+    return (neg ? "-" : "") + (parts[1] ? grouped + "," + parts[1] : grouped);
   }
 
   function normalizeField(el) {
@@ -521,6 +523,32 @@
     $("result").classList.add("hidden");
   }
 
+  function setStatVisible(id, visible) {
+    $(id).style.display = visible ? "" : "none";
+  }
+
+  function showNormalStats() {
+    setStatVisible("statSide", true);
+    setStatVisible("statNotional", true);
+    setStatVisible("statQty", true);
+    setStatVisible("statStop", true);
+    setStatVisible("statLiq", true);
+    setStatVisible("statLiqDist", false);
+    setStatVisible("statRisk", true);
+    setStatVisible("statRiskPct", true);
+  }
+
+  function showFullRiskStats() {
+    setStatVisible("statSide", false);
+    setStatVisible("statNotional", false);
+    setStatVisible("statQty", false);
+    setStatVisible("statStop", false);
+    setStatVisible("statLiq", true);
+    setStatVisible("statLiqDist", true);
+    setStatVisible("statRisk", false);
+    setStatVisible("statRiskPct", false);
+  }
+
   function readNumber(id, label) {
     var raw = $(id).value;
     var n = parseNum(raw);
@@ -554,9 +582,6 @@
     var entryR = readNumber("entry", "Цена входа");
     if (entryR.error) { showError(entryR.error); hideResult(); return; }
 
-    var slR = readNumber("sl", "Стоп-лосс");
-    if (slR.error) { showError(slR.error); hideResult(); return; }
-
     var deposit = depositR.value;
     var risk = riskR.value;
     var riskMode = $("riskMode").value;
@@ -564,32 +589,70 @@
     var feeIn = feeInR.value;
     var feeOut = feeOutR.value;
     var entry = entryR.value;
-    var sl = slR.value;
 
-    // Проверки на знак / логику
+    // Базовые проверки (стоп-лосс проверяется отдельно — при ±100 % он не нужен)
     if (deposit <= 0) { showError("Депозит должен быть больше нуля."); hideResult(); return; }
-    if (risk <= 0) { showError("Риск должен быть больше нуля."); hideResult(); return; }
     if (leverage <= 0) { showError("Плечо должно быть больше нуля."); hideResult(); return; }
     if (feeIn < 0 || feeOut < 0) { showError("Комиссии не могут быть отрицательными."); hideResult(); return; }
-    if (entry <= 0 || sl <= 0) { showError("Цена входа и стоп-лосс должны быть положительными."); hideResult(); return; }
+    if (entry <= 0) { showError("Цена входа должна быть положительной."); hideResult(); return; }
+
+    var riskDollars = riskMode === "%" ? deposit * risk / 100 : risk;
+    if (!isFinite(riskDollars)) { showError("Проверьте значение риска."); hideResult(); return; }
+
+    var riskPct = riskDollars / deposit * 100;   // риск в % от депозита (со знаком)
+    var EPS = 1e-6;
+    var absRiskPct = Math.abs(riskPct);
+
+    // Риск == 0
+    if (absRiskPct <= EPS) { showError("Риск должен быть больше нуля."); hideResult(); return; }
+
+    // |риск| > 100 % — некорректное значение
+    if (absRiskPct > 100 + EPS) {
+      showError("Некорректное значение: риск не может превышать 100 % депозита (по модулю).");
+      hideResult();
+      return;
+    }
+
+    // Отрицательный риск, не равный -100 % (например -99 %) — некорректное значение
+    if (riskPct < 0 && absRiskPct < 100 - EPS) {
+      showError("Некорректное значение: отрицательный риск допустим только как -100 % (шорт).");
+      hideResult();
+      return;
+    }
+
+    var isFullRisk = Math.abs(absRiskPct - 100) <= EPS;   // |риск| == 100 %
+
+    // Риск == ±100 %: весь депозит идёт в маржу; направление — по знаку риска, стоп-лосс не нужен
+    if (isFullRisk) {
+      var side = riskPct > 0 ? "LONG" : "SHORT";   // +100 % → лонг, -100 % → шорт
+      var liq = side === "LONG" ? entry * (1 - 1 / leverage) : entry * (1 + 1 / leverage);
+      var liqDistPct = (1 / leverage - feeIn / 100 - feeOut / 100) * 100; // дистанция до ликвидации с учётом комиссий
+      $("marginValue").textContent = formatMoney(deposit);
+      $("liqValue").textContent = formatInput(liq);
+      $("liqDistValue").textContent = formatPct(liqDistPct) + " %";
+      showFullRiskStats();
+      $("result").classList.remove("hidden");
+      return;
+    }
+
+    // Риск 0 < x < 100 %: обычный расчёт, стоп-лосс обязателен
+    var slR = readNumber("sl", "Стоп-лосс");
+    if (slR.error) { showError(slR.error); hideResult(); return; }
+    var sl = slR.value;
+    if (sl <= 0) { showError("Стоп-лосс должен быть положительным."); hideResult(); return; }
     if (entry === sl) { showError("Цена входа и стоп-лосс совпадают — расчёт невозможен."); hideResult(); return; }
 
-    var stopDist = Math.abs(entry - sl) / entry;               // стоп-дистанция в долях
-    var riskDollars = riskMode === "%" ? deposit * risk / 100 : risk;
-
-    if (!isFinite(riskDollars) || riskDollars <= 0) { showError("Проверьте значение риска."); hideResult(); return; }
-
-    var feeFrac = feeIn / 100 + feeOut / 100;                  // комиссии в долях от объёма
+    var side = entry > sl ? "LONG" : "SHORT";
+    var stopDist = Math.abs(entry - sl) / entry;              // стоп-дистанция в долях
+    var feeFrac = feeIn / 100 + feeOut / 100;                 // комиссии в долях от объёма
     var denom = stopDist + feeFrac;
 
     if (denom <= 0) { showError("Стоп-дистанция и комиссии дают нулевой знаменатель."); hideResult(); return; }
 
-    var notional = riskDollars / denom;                        // объём позиции, $
-    var margin = notional / leverage;                          // маржа, $
-    var qty = notional / entry;                                // количество монет
-    var side = entry > sl ? "LONG" : "SHORT";
-    var riskPct = riskDollars / deposit * 100;
-    var liq = side === "LONG" ? entry * (1 - 1 / leverage) : entry * (1 + 1 / leverage);  // цена ликвидации
+    var notional = riskDollars / denom;                       // объём позиции, $
+    var margin = notional / leverage;                         // маржа, $
+    var qty = notional / entry;                               // количество монет
+    var liq = side === "LONG" ? entry * (1 - 1 / leverage) : entry * (1 + 1 / leverage);
 
     // Вывод
     $("marginValue").textContent = formatMoney(margin);
@@ -605,6 +668,7 @@
     $("riskValue").textContent = formatMoney(riskDollars);
     $("riskPctValue").textContent = formatPct(riskPct) + " %";
 
+    showNormalStats();
     $("result").classList.remove("hidden");
   }
 
