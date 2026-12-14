@@ -569,7 +569,7 @@
   }
 
   function showFullRiskStats() {
-    setStatVisible("statSide", false);
+    setStatVisible("statSide", true);
     setStatVisible("statNotional", false);
     setStatVisible("statQty", false);
     setStatVisible("statStop", false);
@@ -658,6 +658,11 @@
       var liq = side === "LONG" ? entry * (1 - 1 / leverage) : entry * (1 + 1 / leverage);
       var liqDistPct = (1 / leverage - feeIn / 100 - feeOut / 100) * 100; // дистанция до ликвидации с учётом комиссий
       $("marginValue").textContent = formatMoney(deposit);
+
+      var sideEl = $("sideValue");
+      sideEl.textContent = side;
+      sideEl.className = "badge " + (side === "LONG" ? "long" : "short");
+
       $("liqValue").textContent = formatInput(liq);
       $("liqDistValue").textContent = formatPct(liqDistPct) + " %";
       showFullRiskStats();
